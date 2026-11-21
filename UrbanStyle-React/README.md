@@ -1,9 +1,11 @@
 # UrbanStyle
+Tienda de demostración construida con React, Vite, Express y MongoDB Atlas.
 
-Tienda de demostración construida con React, Vite, Express y SQLite.
+## Configuración de MongoDB Atlas
+
+Define `MONGODB_URI` y `MONGODB_DB` en el archivo `.env` local. No guardes ni compartas credenciales en el repositorio. El puerto predeterminado de la API es `8081`.
 
 ## Requisitos
-
 - Node.js 20 o superior
 - npm
 
@@ -16,7 +18,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` inicia la API Express en `http://localhost:3001` y Vite en `http://localhost:5173` (o el siguiente puerto disponible). Para ejecutarlos por separado, abre dos terminales en esta carpeta:
+`npm run dev` inicia la API Express en `http://localhost:8081` y Vite en `http://localhost:5173` (o el siguiente puerto disponible). Para ejecutarlos por separado, abre dos terminales en esta carpeta:
 
 ```bash
 # Terminal 1: API / backend
@@ -42,30 +44,21 @@ npm run build
 npm start
 ```
 
-Express sirve la API y la aplicación compilada en `http://localhost:3001`.
+Express sirve la API y la aplicación compilada en `http://localhost:8081`.
 
 ## Pruebas
 
 ```bash
 npm test
-npm run verify:seeds
 ```
 
-Karma ejecuta las pruebas en Chrome Headless; la suite cubre el catálogo, la búsqueda y filtros, la interfaz, las validaciones de acceso/registro/envío y las operaciones del carrito. `verify:seeds` comprueba que cada producto de SQLite tenga una imagen local válida.
-
-Con la API local iniciada (`npm run dev` o `npm run dev:api`), ejecuta el flujo de compra API-a-SQLite:
-
-```bash
-npm run test:e2e
-```
-
-La prueba crea un correo de cliente único, cierra y vuelve a iniciar sesión, busca una prenda del catálogo y comprueba que el pedido pendiente de pago quedó persistido en SQLite. Genera registros de prueba en la base local; no procesa pagos.
+Karma ejecuta las pruebas en Chrome Headless; la suite cubre el catálogo, la búsqueda y filtros, la interfaz, las validaciones de acceso/registro/envío y las operaciones del carrito.
 
 ## Persistencia y administración
 
-- Catálogo, inventario, cuentas de cliente, sesiones y pedidos se guardan en `server/data/urbanstyle.db`.
+- Catálogo, inventario, cuentas de cliente, sesiones y pedidos se guardan en la base configurada en MongoDB Atlas.
 - Las imágenes cargadas por el administrador se guardan en `server/uploads/`.
-- Los productos de inicio se insertan en SQLite al arrancar por primera vez. Las prendas Streetwear de demostración también se agregan una sola vez a bases de datos existentes; sus precios y stock pueden editarse desde administración.
+- Los productos de inicio se insertan en MongoDB Atlas si la colección de productos está vacía.
 - Las imágenes iniciales se sirven desde `src/Imagen` a través de `/catalogo-images`; el catálogo y las fotos deben estar presentes en esa carpeta.
 - El catálogo muestra las categorías **Polerones** y **Poleras**; el panel de administración permite seguir agregando prendas e imágenes autorizadas.
 - El administrador inicia sesión desde la opción **Admin** del formulario de acceso. El servidor valida las credenciales y restringe las rutas de administración mediante una cookie `HttpOnly`.
@@ -73,4 +66,4 @@ La prueba crea un correo de cliente único, cierra y vuelve a iniciar sesión, b
 - El dashboard muestra métricas reales del catálogo y los pedidos registrados. Los pedidos de demostración quedan en estado **Pendiente de pago**.
 - El checkout guarda los datos de entrega y el resumen del pedido, pero no cobra ni inicia un envío. Para un despliegue público se debe integrar una pasarela de pago y revisar las medidas de seguridad y privacidad correspondientes.
 
-La base de datos y los archivos subidos son datos locales ignorados por Git; realiza una copia de seguridad de `server/data/` y `server/uploads/` si necesitas conservarlos al mover el proyecto.
+Las credenciales de MongoDB se configuran localmente en `.env`, que está ignorado por Git. Las imágenes cargadas se guardan en `server/uploads/`; realiza una copia de seguridad de esa carpeta si necesitas conservarlas al mover el proyecto.
