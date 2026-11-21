@@ -122,19 +122,22 @@ function productoComoFormData(producto, imagen) {
   return formData
 }
 
-export function crearProductoApi(producto, imagen) {
+export function crearProductoApi(producto) {
   return request('/api/products', {
     method: 'POST',
-    body: productoComoFormData(producto, imagen)
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(producto),
   })
 }
 
-export function actualizarProductoApi(id, producto, imagen) {
+export function actualizarProductoApi(id, producto) {
   return request(`/api/products/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    body: productoComoFormData(producto, imagen)
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(producto),
   })
 }
+
 
 export function eliminarProductoApi(id) {
   return request(`/api/products/${encodeURIComponent(id)}`, { method: 'DELETE' })

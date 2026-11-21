@@ -21,6 +21,7 @@
     "concurrently": "^9.2.1",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
+    "mongodb": "^7.9.1",
     "multer": "^2.0.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

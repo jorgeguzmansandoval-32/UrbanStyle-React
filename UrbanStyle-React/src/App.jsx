@@ -461,6 +461,7 @@ function App() {
     }
   }
 
+
   function manejarCheckout() {
     setError('')
     setPedidoCreado(null)
