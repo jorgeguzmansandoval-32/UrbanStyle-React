@@ -58,6 +58,12 @@ export const productosIniciales = [
 ]
 
 export function obtenerDescuento(producto) {
+  // Los productos del backend Spring traen porcentajeDescuento; ese valor manda aunque sea 0
+  if (producto.porcentajeDescuento !== undefined && producto.porcentajeDescuento !== null) {
+    const descuentoApi = Number(producto.porcentajeDescuento)
+    return Number.isFinite(descuentoApi) && descuentoApi > 0 ? Math.min(descuentoApi, 70) : 0
+  }
+
   const descuentoGuardado = Number(producto.discountPercent)
   if (Number.isFinite(descuentoGuardado) && descuentoGuardado > 0) {
     return Math.min(descuentoGuardado, 70)

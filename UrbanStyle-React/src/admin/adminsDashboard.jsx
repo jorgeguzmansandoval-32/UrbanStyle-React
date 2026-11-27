@@ -22,32 +22,32 @@ export default function AdminDashboard({ resumen, onManageProducts, onManageOrde
       <div className="dashboard-metrics">
         <article className="dashboard-metric">
           <span>Prendas activas</span>
-          <strong>{resumen.products}</strong>
+          <strong>{resumen.totalProductos}</strong>
           <small>Productos disponibles en el catálogo</small>
         </article>
         <article className="dashboard-metric">
           <span>Unidades en stock</span>
-          <strong>{resumen.stockUnits}</strong>
+          <strong>{resumen.unidadesEnStock}</strong>
           <small>Unidades sumadas del inventario</small>
         </article>
-        <article className={`dashboard-metric ${resumen.lowStock ? 'is-warning' : ''}`}>
+        <article className={`dashboard-metric ${resumen.productosStockCritico ? 'is-warning' : ''}`}>
           <span>Stock bajo</span>
-          <strong>{resumen.lowStock}</strong>
+          <strong>{resumen.productosStockCritico}</strong>
           <small>Productos con menos de 5 unidades</small>
         </article>
         <article className="dashboard-metric">
           <span>Valor del inventario</span>
-          <strong>{formatoPrecio(resumen.inventoryValue)}</strong>
+          <strong>{formatoPrecio(resumen.valorInventario)}</strong>
           <small>Precio de lista × stock actual</small>
         </article>
         <article className="dashboard-metric">
           <span>Pedidos por pagar</span>
-          <strong>{resumen.pendingOrders}</strong>
+          <strong>{resumen.boletasPendientes}</strong>
           <small>Pedidos de demostración sin pago</small>
         </article>
         <article className="dashboard-metric">
           <span>Cuentas de clientes</span>
-          <strong>{resumen.customers}</strong>
+          <strong>{resumen.totalClientes}</strong>
           <small>Perfiles registrados en SQLite</small>
         </article>
       </div>

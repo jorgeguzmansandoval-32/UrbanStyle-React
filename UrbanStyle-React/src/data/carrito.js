@@ -48,6 +48,8 @@ export function agregarAlCarrito(id, productosDisponibles = obtenerProductos()) 
     : 0
   const discountPercent = obtenerDescuento(producto)
   const price = obtenerPrecioConDescuento(producto)
+  // Acepta productos del backend (campos en español) y los locales antiguos
+  const precioOriginal = Number(producto.precio ?? producto.price)
 
   if (cantidadActual >= Number(producto.stock)) {
     throw new Error('No hay suficiente stock disponible.')
@@ -56,17 +58,17 @@ export function agregarAlCarrito(id, productosDisponibles = obtenerProductos()) 
   if (existente) {
     existente.quantity = cantidadActual + 1
     existente.price = price
-    existente.originalPrice = Number(producto.price)
+    existente.originalPrice = precioOriginal
     existente.discountPercent = discountPercent
   } else {
     carrito.push({
       id: producto.id,
-      name: producto.name,
-      description: producto.description,
+      name: producto.nombre ?? producto.name,
+      description: producto.descripcion ?? producto.description,
       price,
-      originalPrice: Number(producto.price),
+      originalPrice: precioOriginal,
       discountPercent,
-      image: producto.image,
+      image: producto.imagen ?? producto.image,
       quantity: 1
     })
   }

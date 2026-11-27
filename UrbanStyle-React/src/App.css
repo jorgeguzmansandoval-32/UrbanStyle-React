@@ -732,6 +732,11 @@ h1, h2, h3, h4, .brand-title {
 .inventory-stock-edit { display: flex; align-items: center; gap: 5px; }
 .inventory-stock-edit input { width: 62px; min-height: 32px; padding: 5px; border: 1px solid #414141; color: #eee; background: #191919; }
 .inventory-stock-edit button { padding: 6px; border: 1px solid #444; color: #d9f778; font-size: 0.62rem; white-space: nowrap; }
+/* Detalle de producto en solo lectura (vendedor) y controles de boletas (admin) */
+.admin-inventory-detail { grid-column: 1 / -1; margin: 0; color: #999; font-size: 0.68rem; line-height: 1.5; }
+.inventory-stock-edit select { min-height: 32px; padding: 5px; border: 1px solid #414141; color: #eee; background: #191919; font-size: 0.66rem; }
+.admin-order-actions { justify-content: flex-end; margin-top: 10px; }
+.admin-order-actions button { background: transparent; }
 .admin-orders > h3 { display: flex; justify-content: space-between; margin: 20px 0 12px; font: 700 0.9rem var(--font-heading); text-transform: uppercase; }
 .admin-orders > h3 span { color: #999; font: 400 0.72rem var(--font-body); }
 .admin-order-card { margin: 10px 0; padding: 15px; border: 1px solid #303030; background: #171717; }

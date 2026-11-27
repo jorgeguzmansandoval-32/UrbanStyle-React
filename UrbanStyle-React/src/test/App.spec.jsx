@@ -2,29 +2,33 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from '../App'
 
+// Productos como los entrega el backend Spring (campos en español, ids de Mongo)
 const productosDePrueba = [
   {
-    id: 1,
-    name: 'Chaqueta de prueba',
-    description: 'Una prenda para las pruebas.',
-    price: 25000,
+    id: '665f00000000000000000001',
+    nombre: 'Chaqueta de prueba',
+    descripcion: 'Una prenda para las pruebas.',
+    precio: 25000,
     stock: 3,
-    image: '',
-    category: 'Chaquetas'
+    imagen: '',
+    categoria: 'Chaquetas',
+    porcentajeDescuento: 0
   },
   {
-    id: 2,
-    name: 'Polera de prueba',
-    description: 'Otra prenda para las pruebas.',
-    price: 12000,
+    id: '665f00000000000000000002',
+    nombre: 'Polera de prueba',
+    descripcion: 'Otra prenda para las pruebas.',
+    precio: 12000,
     stock: 2,
-    image: '',
-    category: 'Poleras'
+    imagen: '',
+    categoria: 'Poleras',
+    porcentajeDescuento: 0
   }
 ]
 
-let clienteApi = null
-let pedidosApi = []
+// Usuario que devuelve GET /auth/sesion (null = sin sesión)
+let usuarioApi = null
+let boletasApi = []
 
 function respuestaJson(body, status = 200) {
   return Promise.resolve({
@@ -34,29 +38,59 @@ function respuestaJson(body, status = 200) {
   })
 }
 
+// Lista en formato HAL, igual que el backend. Si está vacía, HAL omite _embedded.
+function listaHal(nombreLista, elementos) {
+  const enlaces = { self: { href: `http://localhost:8081/api/v1/${nombreLista}` } }
+  return elementos.length
+    ? { _embedded: { [nombreLista]: elementos }, _links: enlaces }
+    : { _links: enlaces }
+}
+
+// Error con el formato nuevo: "error" es el tipo y "descripcion" el mensaje
+function errorApi(tipo, descripcion) {
+  return { error: tipo, descripcion }
+}
+
+function iniciarSesionGuardada(usuario) {
+  usuarioApi = usuario
+  localStorage.setItem('urbanstyleTokenAcceso', 'token-acceso-prueba')
+  localStorage.setItem('urbanstyleTokenRefresco', 'token-refresco-prueba')
+}
+
 function prepararApi() {
   spyOn(window, 'fetch').and.callFake((url, options = {}) => {
-    if (url === '/api/products' && !options.method) return respuestaJson(productosDePrueba)
-    if (url === '/api/auth/me') return respuestaJson({ error: 'Debes iniciar sesión como administrador.' }, 401)
-    if (url === '/api/customers/me' && options.method === 'PUT') return respuestaJson({ user: { ...clienteApi, ...JSON.parse(options.body), role: 'customer' } })
-    if (url === '/api/customers/me') return clienteApi
-      ? respuestaJson({ user: { ...clienteApi, role: 'customer' } })
-      : respuestaJson({ error: 'No hay una sesión de cliente activa.' }, 401)
-    if (url === '/api/customers/orders') return clienteApi
-      ? respuestaJson(pedidosApi)
-      : respuestaJson({ error: 'Debes iniciar sesión como cliente para continuar.' }, 401)
-    if (url === '/api/customers/login' && options.method === 'POST') {
-      return respuestaJson({ user: { email: 'cliente@example.test', role: 'customer' } })
-    }
-    return respuestaJson({ error: 'Ruta no configurada en la prueba.' }, 404)
+    if (url === '/api/v1/productos' && !options.method) return respuestaJson(listaHal('productos', productosDePrueba))
+    if (url === '/api/v1/auth/sesion') return usuarioApi
+      ? respuestaJson({ ...usuarioApi, _links: { self: { href: '/api/v1/auth/sesion' } } })
+      : respuestaJson(errorApi('No autenticado', 'Debes iniciar sesión.'), 401)
+    if (url === '/api/v1/auth/refrescar') return respuestaJson(errorApi('No autenticado', 'El token de refresco no es válido.'), 401)
+    if (url === '/api/v1/usuarios/perfil' && options.method === 'PUT') return respuestaJson({ ...usuarioApi, ...JSON.parse(options.body) })
+    if (url === '/api/v1/boletas/mias') return respuestaJson(listaHal('boletas', boletasApi))
+    if (url === '/api/v1/boletas' && !options.method) return respuestaJson(listaHal('boletas', boletasApi))
+    if (url === '/api/v1/categorias') return respuestaJson(listaHal('categorias', []))
+    if (url === '/api/v1/admin/resumen') return respuestaJson(errorApi('Acceso denegado', 'No tienes permisos.'), 403)
+    return respuestaJson(errorApi('No encontrado', 'Ruta no configurada en la prueba.'), 404)
   })
+}
+
+const clienteDePrueba = {
+  id: '665f0000000000000000000a',
+  correo: 'cliente@example.test',
+  nombre: 'Cliente Prueba',
+  rol: 'CLIENTE',
+  telefono: '+56 9 1234 5678',
+  direccion: 'Av. Providencia 123',
+  complementoDireccion: '',
+  comuna: 'Santiago',
+  region: 'Metropolitana',
+  activo: true
 }
 
 describe('Interfaz de la tienda', () => {
   beforeEach(() => {
     localStorage.clear()
-    clienteApi = null
-    pedidosApi = []
+    usuarioApi = null
+    boletasApi = []
     prepararApi()
   })
 
@@ -70,17 +104,15 @@ describe('Interfaz de la tienda', () => {
     expect(screen.getByText('Chaqueta de prueba')).toBeTruthy()
   })
 
-  it('mantiene visible el catálogo cuando la sesión de cliente devuelve otro mensaje 401', async () => {
-    window.fetch.and.callFake((url) => {
-      if (url === '/api/products') return respuestaJson(productosDePrueba)
-      if (url === '/api/auth/me') return respuestaJson({ error: 'Sin sesión de administrador.' }, 401)
-      if (url === '/api/customers/me') return respuestaJson({ error: 'Debes iniciar sesión como cliente para continuar.' }, 401)
-      return respuestaJson({ error: 'Ruta no configurada en la prueba.' }, 404)
-    })
+  it('mantiene visible el catálogo y borra los tokens cuando la sesión guardada ya no es válida', async () => {
+    localStorage.setItem('urbanstyleTokenAcceso', 'token-vencido')
+    localStorage.setItem('urbanstyleTokenRefresco', 'refresco-vencido')
     render(<App />)
 
     expect(await screen.findByText('Chaqueta de prueba')).toBeTruthy()
     expect(screen.queryByText(/No se pudo cargar el catálogo/)).toBeNull()
+    await waitFor(() => expect(localStorage.getItem('urbanstyleTokenAcceso')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeTruthy()
   })
 
   it('filtra los productos al elegir una categoría', async () => {
@@ -126,38 +158,102 @@ describe('Interfaz de la tienda', () => {
     expect(screen.queryByRole('dialog', { name: /¿A dónde lo enviamos/i })).toBeNull()
   })
 
-  it('muestra el perfil del cliente y su historial de pedidos', async () => {
-    const customer = {
-      id: 10,
-      email: 'cliente@example.test',
-      name: 'Cliente Prueba',
-      phone: '+56 9 1234 5678',
-      address: 'Av. Providencia 123',
-      address2: '',
-      city: 'Santiago',
-      region: 'Metropolitana'
-    }
-    clienteApi = customer
-    pedidosApi = [{
-      id: 42,
-      customerName: customer.name,
-      status: 'pending_payment',
-      createdAt: '2026-10-20 12:00:00',
-      shippingCity: customer.city,
-      shippingRegion: customer.region,
-      items: [{ id: 1, name: 'Chaqueta de prueba', quantity: 1, lineTotal: 25000 }],
+  it('recupera la sesión guardada y muestra el perfil del cliente y su historial de boletas', async () => {
+    iniciarSesionGuardada(clienteDePrueba)
+    boletasApi = [{
+      id: '665f000000000000000000b1',
+      numero: 42,
+      nombreCliente: clienteDePrueba.nombre,
+      estado: 'PENDIENTE_PAGO',
+      fechaCreacion: '2026-10-20T12:00:00Z',
+      comunaEnvio: clienteDePrueba.comuna,
+      regionEnvio: clienteDePrueba.region,
+      detalles: [{ productoId: productosDePrueba[0].id, nombreProducto: 'Chaqueta de prueba', cantidad: 1, totalLinea: 25000 }],
       total: 27000
     }]
     render(<App />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Mi cuenta' }))
-    expect(await screen.findByDisplayValue(customer.email)).toBeTruthy()
-    expect(screen.getByDisplayValue(customer.address)).toBeTruthy()
+    expect(await screen.findByDisplayValue(clienteDePrueba.correo)).toBeTruthy()
+    expect(screen.getByDisplayValue(clienteDePrueba.direccion)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('tab', { name: /Mis pedidos/i }))
     expect(await screen.findByText('Pedido #42')).toBeTruthy()
     expect(screen.getByText('Pendiente de pago')).toBeTruthy()
     expect(screen.getAllByText(/Chaqueta de prueba/).length).toBe(2)
+
+    // Cada petición protegida lleva el token en la cabecera Authorization
+    const llamadaBoletas = window.fetch.calls.allArgs().find(([url]) => url === '/api/v1/boletas/mias')
+    expect(llamadaBoletas[1].headers.Authorization).toBe('Bearer token-acceso-prueba')
+  })
+
+  it('muestra al vendedor el panel en solo lectura, sin dashboard ni acciones de edición', async () => {
+    iniciarSesionGuardada({ ...clienteDePrueba, correo: 'vendedor@example.test', rol: 'VENDEDOR' })
+    render(<App />)
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Administrar' }))[0])
+    expect(await screen.findByRole('dialog', { name: /Administrar catálogo/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Dashboard' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Catálogo' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Pedidos/ })).toBeTruthy()
+    expect(screen.queryByText('Agregar una prenda')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Guardar stock' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Eliminar/ })).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver detalle' }).at(-1))
+    expect(screen.getByText(/Precio final/)).toBeTruthy()
+    expect(window.fetch.calls.allArgs().some(([url]) => url === '/api/v1/admin/resumen')).toBeFalse()
+  })
+
+  it('rechaza en la pestaña Cliente una cuenta del personal y no guarda los tokens', async () => {
+    window.fetch.and.callFake((url, options = {}) => {
+      if (url === '/api/v1/productos') return respuestaJson(listaHal('productos', productosDePrueba))
+      if (url === '/api/v1/auth/login' && options.method === 'POST') {
+        return respuestaJson({ tokenAcceso: 'a', tokenRefresco: 'r', tipoToken: 'Bearer', usuario: { ...clienteDePrueba, rol: 'ADMIN' } })
+      }
+      return respuestaJson(errorApi('No encontrado', 'Ruta no configurada en la prueba.'), 404)
+    })
+    render(<App />)
+    await screen.findByText('Chaqueta de prueba')
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'admin@example.test' } })
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-segura-123' } })
+    fireEvent.submit(document.querySelector('.login-dialog form'))
+
+    expect(await screen.findByText(/Usa la pestaña Admin/)).toBeTruthy()
+    expect(localStorage.getItem('urbanstyleTokenAcceso')).toBeNull()
+  })
+
+  it('muestra el estado vacío cuando un cliente nuevo no tiene boletas (HAL sin _embedded)', async () => {
+    iniciarSesionGuardada(clienteDePrueba)
+    boletasApi = []
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mi cuenta' }))
+    await screen.findByDisplayValue(clienteDePrueba.correo)
+    fireEvent.click(screen.getByRole('tab', { name: /Mis pedidos \(0\)/i }))
+
+    expect(await screen.findByText('Todavía no tienes compras registradas.')).toBeTruthy()
+    expect(screen.queryByText(/No se pudo cargar tu cuenta/)).toBeNull()
+  })
+
+  it('muestra la descripción del error que envía el backend', async () => {
+    window.fetch.and.callFake((url, options = {}) => {
+      if (url === '/api/v1/productos') return respuestaJson(listaHal('productos', productosDePrueba))
+      if (url === '/api/v1/auth/login' && options.method === 'POST') {
+        return respuestaJson(errorApi('No autenticado', 'Correo o contraseña incorrectos.'), 401)
+      }
+      return respuestaJson(errorApi('No encontrado', 'Ruta no configurada en la prueba.'), 404)
+    })
+    render(<App />)
+    await screen.findByText('Chaqueta de prueba')
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'cliente@example.test' } })
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-incorrecta' } })
+    fireEvent.submit(document.querySelector('.login-dialog form'))
+
+    expect(await screen.findByText('Correo o contraseña incorrectos.')).toBeTruthy()
+    expect(screen.queryByText('No autenticado')).toBeNull()
   })
 
   it('muestra errores accesibles y no envía el login si los datos son inválidos', async () => {
